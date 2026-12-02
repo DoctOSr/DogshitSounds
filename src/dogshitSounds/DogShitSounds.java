@@ -1,39 +1,69 @@
 package dogshitSounds;
 
-import arc.*;
+import arc.Events;
 import arc.audio.Sound;
 import arc.files.Fi;
+import arc.math.Mathf;
+import arc.math.geom.Position;
 import arc.struct.Seq;
-import arc.util.*;
 import mindustry.Vars;
-import mindustry.game.EventType.*;
-import mindustry.mod.*;
-import mindustry.ui.dialogs.*;
+import mindustry.game.EventType.ClientLoadEvent;
+import mindustry.mod.Mod;
+import mindustry.type.UnitType;
 
-public class DogShitSounds extends Mod {
-    public static Seq<Sound> dogshitSounds = new Seq<>();
+public class DogShitSounds extends Mod{
+    private static final Seq<Sound> pool = new Seq<>(false, 16);
+    private static final Sound shuffler = new Shuffler();
 
     @Override
-    public void init() {
+    public void init(){
         Events.on(ClientLoadEvent.class, e -> {
-            if (!dogshitSounds.isEmpty()) {
-                Vars.content.units().each(u -> u.deathSound = dogshitSounds.random());
-                Timer.schedule(() -> Vars.content.units().each(u -> u.deathSound = dogshitSounds.random()), 5f, 5f);
+            try{
+                acquire();
+                apply();
+            }catch(Throwable ignored){
             }
         });
     }
 
+    private static void acquire(){
+        if(!pool.isEmpty() || Vars.headless || Vars.mods == null) return;
 
-    @Override
-    public void loadContent() {
-        Fi root = Vars.mods.getMod(getClass()).root.child("sounds");
-        if (root.exists()) {
-            root.walk(f -> {
-                if (f.extEquals("ogg") || f.extEquals("mp3")) {
-                    dogshitSounds.add(new Sound(f));
+        try{
+            Fi dir = Vars.mods.getMod(DogShitSounds.class).root.child("sounds");
+            if(!dir.exists()) return;
+
+            dir.walk(file -> {
+                if(file.isDirectory()) return;
+                if(!file.extEquals("ogg") && !file.extEquals("mp3") && !file.extEquals("wav")) return;
+                try{
+                    Sound sound = new Sound(file);
+                    sound.setMinInterval(-1);
+                    pool.add(sound);
+                }catch(Throwable ignored){
                 }
             });
+        }catch(Throwable ignored){
         }
     }
 
+    private static void apply(){
+        if(pool.isEmpty()) return;
+
+        try{
+            for(UnitType type : Vars.content.units()){
+                type.deathSound = shuffler;
+            }
+        }catch(Throwable ignored){
+        }
+    }
+
+    private static class Shuffler extends Sound{
+        @Override
+        public int at(Position pos, float volume, float pitch){
+            if(pool.isEmpty()) return 0;
+            int i = (int)(Mathf.random() * pool.size);
+            return pool.get(i).at(pos, volume, pitch);
+        }
+    }
 }
