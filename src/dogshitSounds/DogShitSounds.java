@@ -8,6 +8,7 @@ import arc.math.geom.Position;
 import arc.struct.Seq;
 import mindustry.Vars;
 import mindustry.game.EventType.ClientLoadEvent;
+import mindustry.gen.Unit;
 import mindustry.mod.Mod;
 import mindustry.type.UnitType;
 
@@ -62,6 +63,11 @@ public class DogShitSounds extends Mod{
         @Override
         public int at(Position pos, float volume, float pitch){
             if(pool.isEmpty()) return 0;
+            // Interceptable missiles use the same unit-death sound hook as regular units.
+            if(pos instanceof Unit){
+                Unit unit = (Unit)pos;
+                if(unit.isMissile() && unit.hittable()) return 0;
+            }
             int i = (int)(Mathf.random() * pool.size);
             return pool.get(i).at(pos, volume, pitch);
         }
